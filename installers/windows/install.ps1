@@ -140,19 +140,66 @@ function Register-McpClients([string]$Entry) {
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 # ---------------------------------------------------------------- prerequisites
+function Refresh-Path {
+  $paths = @(
+    [System.Environment]::GetEnvironmentVariable('Path', 'Machine'),
+    [System.Environment]::GetEnvironmentVariable('Path', 'User'),
+    (Join-Path $env:USERPROFILE '.local\bin'),
+    (Join-Path $env:ProgramFiles 'Git\cmd'),
+    (Join-Path $env:ProgramFiles 'nodejs'),
+    (Join-Path $env:APPDATA 'npm'),
+    (Join-Path $env:LOCALAPPDATA 'pnpm')
+  ) | Where-Object { $_ -and ((Test-Path $_ -ErrorAction SilentlyContinue) -or ($_ -match ';')) }
+  $env:Path = ($paths -join ';')
+}
+
+function Install-WithWinget([string]$PackageId, [string]$DisplayName) {
+  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return $false }
+  Write-Step "Installing $DisplayName via winget ($PackageId)"
+  winget install --id=$PackageId -e --accept-package-agreements --accept-source-agreements
+  Refresh-Path
+  return ($LASTEXITCODE -eq 0)
+}
+
 Write-Step 'Checking Node.js'
 $node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) { Stop-Install 'Node.js 20+ is required: https://nodejs.org (or: winget install OpenJS.NodeJS.LTS)' }
+if (-not $node) {
+  [void](Install-WithWinget 'OpenJS.NodeJS.LTS' 'Node.js LTS')
+  $node = Get-Command node -ErrorAction SilentlyContinue
+}
+if (-not $node) { Stop-Install 'Node.js 20+ is required and could not be auto-installed: https://nodejs.org (or: winget install OpenJS.NodeJS.LTS)' }
 $nodeVersion = (& node -v).TrimStart('v')
-if ([int]($nodeVersion.Split('.')[0]) -lt 20) { Stop-Install "Node.js 20+ is required (found $nodeVersion)" }
+if ([int]($nodeVersion.Split('.')[0]) -lt 20) {
+  Write-Step "Node.js $nodeVersion is older than 20; installing Node.js LTS"
+  [void](Install-WithWinget 'OpenJS.NodeJS.LTS' 'Node.js LTS')
+  $nodeVersion = (& node -v).TrimStart('v')
+  if ([int]($nodeVersion.Split('.')[0]) -lt 20) { Stop-Install "Node.js 20+ is required (found $nodeVersion)" }
+}
 Write-Ok "node $nodeVersion"
 
 Write-Step 'Checking pnpm'
 if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
   try { & corepack enable 2>$null | Out-Null } catch { }
+  Refresh-Path
+}
+if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
+  [void](Install-WithWinget 'pnpm.pnpm' 'pnpm')
+}
+if (-not (Get-Command pnpm -ErrorAction SilentlyContinue) -and (Get-Command npm -ErrorAction SilentlyContinue)) {
+  Write-Step 'Installing pnpm via npm'
+  npm install -g pnpm
+  Refresh-Path
 }
 if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) { Stop-Install 'pnpm is required: run "corepack enable" as administrator or see https://pnpm.io/installation' }
 Write-Ok ("pnpm " + (& pnpm -v))
+
+Write-Step 'Checking Python'
+if (-not (Get-Command python -ErrorAction SilentlyContinue) -and -not (Get-Command py -ErrorAction SilentlyContinue)) {
+  try { [void](Install-WithWinget 'Python.Python.3.12' 'Python 3.12') } catch { Write-Warning 'Could not auto-install Python via winget.' }
+}
+if (Get-Command python -ErrorAction SilentlyContinue) { Write-Ok ((& python --version) 2>&1) }
+elseif (Get-Command py -ErrorAction SilentlyContinue) { Write-Ok ((& py --version) 2>&1) }
+else { Write-Warning 'Python not found on PATH.' }
 
 # ---------------------------------------------------------------- download
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("photoshop-mcp-" + [guid]::NewGuid().ToString('N'))
