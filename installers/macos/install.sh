@@ -45,16 +45,36 @@ if [[ "$(uname -s)" != "Darwin" && "${PHOTOSHOP_MCP_ALLOW_ANY_OS:-}" != "1" ]]; 
 fi
 
 # ---------------------------------------------------------------- prerequisites
+# Input comes from /dev/null, because with "curl | bash" stdin is this script.
+node_ok() {
+  command -v node >/dev/null 2>&1 &&
+    node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 20 || (a == 20 && b >= 12) ? 0 : 1)' </dev/null
+}
+pnpm_ok() { hash -r; pnpm -v </dev/null >/dev/null 2>&1; }
+has_brew() { command -v brew >/dev/null 2>&1; }
+
 step "Checking Node.js"
-command -v node >/dev/null 2>&1 || die "Node.js 20+ is required: https://nodejs.org (or: brew install node)"
+if ! node_ok && has_brew; then
+  step "Installing Node.js with Homebrew"
+  brew install node </dev/null || true
+  hash -r
+fi
+command -v node >/dev/null 2>&1 || die "Node.js 20.12+ is required: https://nodejs.org (or: brew install node)"
 NODE_VERSION="$(node -v | sed 's/^v//')"
-[[ "${NODE_VERSION%%.*}" -ge 20 ]] || die "Node.js 20+ is required (found $NODE_VERSION)"
+node_ok || die "Node.js 20.12+ is required (found $NODE_VERSION)"
 ok "node $NODE_VERSION"
 
 step "Checking pnpm"
-command -v pnpm >/dev/null 2>&1 || corepack enable >/dev/null 2>&1 || true
-command -v pnpm >/dev/null 2>&1 || die "pnpm is required: run 'corepack enable' (may need sudo) or see https://pnpm.io/installation"
-ok "pnpm $(pnpm -v)"
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+if ! pnpm_ok; then
+  step "Installing pnpm"
+  # The major version that package.json pins; newer ones may need a newer Node.js.
+  npm install -g pnpm@10 </dev/null || true
+  pnpm_ok || corepack enable </dev/null >/dev/null 2>&1 || true
+  if ! pnpm_ok && has_brew; then brew install pnpm </dev/null || true; fi
+fi
+pnpm_ok || die "pnpm is required: run 'npm install -g pnpm@10' (may need sudo) or see https://pnpm.io/installation"
+ok "pnpm $(pnpm -v </dev/null)"
 command -v unzip >/dev/null 2>&1 || die "unzip is required"
 
 # ---------------------------------------------------------------- download

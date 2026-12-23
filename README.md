@@ -52,7 +52,7 @@ See [docs/LIMITATIONS.md](docs/LIMITATIONS.md) for details.
 
 ## Quick start
 
-Requirements: **Windows 10/11 or macOS 12+**, Node.js 20+, pnpm (via Corepack), and an ExtendScript-capable Adobe Photoshop.
+Requirements: **Windows 10/11 or macOS 12+**, Node.js 20.12+, pnpm (via Corepack), and an ExtendScript-capable Adobe Photoshop.
 
 ### One-line install
 
