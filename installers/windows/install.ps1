@@ -140,66 +140,86 @@ function Register-McpClients([string]$Entry) {
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 # ---------------------------------------------------------------- prerequisites
+# Adds the folders that installers put on PATH and keeps the entries this session already has.
 function Refresh-Path {
   $paths = @(
-    [System.Environment]::GetEnvironmentVariable('Path', 'Machine'),
-    [System.Environment]::GetEnvironmentVariable('Path', 'User'),
-    (Join-Path $env:USERPROFILE '.local\bin'),
-    (Join-Path $env:ProgramFiles 'Git\cmd'),
+    [Environment]::GetEnvironmentVariable('Path', 'Machine'),
+    [Environment]::GetEnvironmentVariable('Path', 'User'),
     (Join-Path $env:ProgramFiles 'nodejs'),
     (Join-Path $env:APPDATA 'npm'),
-    (Join-Path $env:LOCALAPPDATA 'pnpm')
-  ) | Where-Object { $_ -and ((Test-Path $_ -ErrorAction SilentlyContinue) -or ($_ -match ';')) }
-  $env:Path = ($paths -join ';')
+    (Join-Path $env:LOCALAPPDATA 'pnpm'),
+    (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links'),
+    $env:Path
+  )
+  $env:Path = (($paths -join ';') -split ';' | Where-Object { $_ } | Select-Object -Unique) -join ';'
 }
 
+# Returns the path and version of the first copy of a program that really runs. This skips the
+# Microsoft Store placeholder for python, and the .ps1 versions of npm and pnpm, which the
+# default Windows execution policy blocks.
+function Find-Program([string]$Name, [string]$VersionArg = '--version') {
+  $ErrorActionPreference = 'Continue'  # error output of a program must not stop the installer
+  foreach ($command in @(Get-Command $Name -CommandType Application -All -ErrorAction SilentlyContinue)) {
+    try { $output = & $command.Source $VersionArg 2>$null } catch { continue }
+    if ($LASTEXITCODE -eq 0 -and $output) {
+      return [pscustomobject]@{ Path = $command.Source; Version = "$(@($output)[-1])".Trim() }
+    }
+  }
+}
+
+# Check the program again afterwards: winget also reports an error when nothing had to be done.
 function Install-WithWinget([string]$PackageId, [string]$DisplayName) {
-  if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { return $false }
+  $winget = Find-Program 'winget'
+  if (-not $winget) { return }
   Write-Step "Installing $DisplayName via winget ($PackageId)"
-  winget install --id=$PackageId -e --accept-package-agreements --accept-source-agreements
+  & $winget.Path install "--id=$PackageId" -e --source winget --accept-package-agreements --accept-source-agreements | Out-Host
   Refresh-Path
-  return ($LASTEXITCODE -eq 0)
+}
+
+function Test-NodeVersion($Node) {
+  return [bool]($Node -and [version]($Node.Version.TrimStart('v') -replace '-.*') -ge [version]'20.12')
 }
 
 Write-Step 'Checking Node.js'
-$node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) {
-  [void](Install-WithWinget 'OpenJS.NodeJS.LTS' 'Node.js LTS')
-  $node = Get-Command node -ErrorAction SilentlyContinue
+$node = Find-Program 'node'
+if (-not (Test-NodeVersion $node)) {
+  if ($node) { Write-Step "Node.js $($node.Version) is older than 20.12; installing Node.js LTS" }
+  Install-WithWinget 'OpenJS.NodeJS.LTS' 'Node.js LTS'
+  $node = Find-Program 'node'
 }
-if (-not $node) { Stop-Install 'Node.js 20+ is required and could not be auto-installed: https://nodejs.org (or: winget install OpenJS.NodeJS.LTS)' }
-$nodeVersion = (& node -v).TrimStart('v')
-if ([int]($nodeVersion.Split('.')[0]) -lt 20) {
-  Write-Step "Node.js $nodeVersion is older than 20; installing Node.js LTS"
-  [void](Install-WithWinget 'OpenJS.NodeJS.LTS' 'Node.js LTS')
-  $nodeVersion = (& node -v).TrimStart('v')
-  if ([int]($nodeVersion.Split('.')[0]) -lt 20) { Stop-Install "Node.js 20+ is required (found $nodeVersion)" }
-}
-Write-Ok "node $nodeVersion"
+if (-not $node) { Stop-Install 'Node.js 20.12+ is required and could not be auto-installed: https://nodejs.org (or: winget install OpenJS.NodeJS.LTS)' }
+if (-not (Test-NodeVersion $node)) { Stop-Install "Node.js 20.12+ is required (found $($node.Version))" }
+Write-Ok "node $($node.Version.TrimStart('v'))"
 
 Write-Step 'Checking pnpm'
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
-  try { & corepack enable 2>$null | Out-Null } catch { }
-  Refresh-Path
+$pnpm = Find-Program 'pnpm'
+if (-not $pnpm) {
+  $npm = Find-Program 'npm'
+  if ($npm) {
+    # The major version that package.json pins; newer ones may need a newer Node.js.
+    Write-Step 'Installing pnpm via npm'
+    & $npm.Path install -g pnpm@10 | Out-Host
+    Refresh-Path
+    $pnpm = Find-Program 'pnpm'
+  }
 }
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) {
-  [void](Install-WithWinget 'pnpm.pnpm' 'pnpm')
+if (-not $pnpm) {
+  Install-WithWinget 'pnpm.pnpm' 'pnpm'
+  $pnpm = Find-Program 'pnpm'
 }
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue) -and (Get-Command npm -ErrorAction SilentlyContinue)) {
-  Write-Step 'Installing pnpm via npm'
-  npm install -g pnpm
-  Refresh-Path
-}
-if (-not (Get-Command pnpm -ErrorAction SilentlyContinue)) { Stop-Install 'pnpm is required: run "corepack enable" as administrator or see https://pnpm.io/installation' }
-Write-Ok ("pnpm " + (& pnpm -v))
+if (-not $pnpm) { Stop-Install 'pnpm is required and could not be auto-installed: run "npm install -g pnpm@10" or see https://pnpm.io/installation' }
+Write-Ok "pnpm $($pnpm.Version)"
 
 Write-Step 'Checking Python'
-if (-not (Get-Command python -ErrorAction SilentlyContinue) -and -not (Get-Command py -ErrorAction SilentlyContinue)) {
-  try { [void](Install-WithWinget 'Python.Python.3.12' 'Python 3.12') } catch { Write-Warning 'Could not auto-install Python via winget.' }
+$python = Find-Program 'python'
+if (-not $python) { $python = Find-Program 'py' }
+if (-not $python) {
+  Install-WithWinget 'Python.Python.3.12' 'Python 3.12'
+  $python = Find-Program 'python'
+  if (-not $python) { $python = Find-Program 'py' }
 }
-if (Get-Command python -ErrorAction SilentlyContinue) { Write-Ok ((& python --version) 2>&1) }
-elseif (Get-Command py -ErrorAction SilentlyContinue) { Write-Ok ((& py --version) 2>&1) }
-else { Write-Warning 'Python not found on PATH.' }
+if ($python) { Write-Ok $python.Version }
+else { Write-Warning 'Python could not be auto-installed. Continuing without it.' }
 
 # ---------------------------------------------------------------- download
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ("photoshop-mcp-" + [guid]::NewGuid().ToString('N'))
@@ -258,8 +278,8 @@ try {
     Push-Location $src.FullName
     try {
       $env:CI = 'true'
-      & pnpm install --frozen-lockfile --ignore-scripts; if ($LASTEXITCODE -ne 0) { Stop-Install 'pnpm install failed' }
-      & pnpm build; if ($LASTEXITCODE -ne 0) { Stop-Install 'pnpm build failed' }
+      & $pnpm.Path install --frozen-lockfile --ignore-scripts; if ($LASTEXITCODE -ne 0) { Stop-Install 'pnpm install failed' }
+      & $pnpm.Path build; if ($LASTEXITCODE -ne 0) { Stop-Install 'pnpm build failed' }
       Remove-Item node_modules -Recurse -Force
     } finally { Pop-Location }
     $fromSource = $true
@@ -277,7 +297,7 @@ try {
   Push-Location $InstallDir
   try {
     $env:CI = 'true'  # non-interactive pnpm
-    & pnpm install --prod --frozen-lockfile --ignore-scripts
+    & $pnpm.Path install --prod --frozen-lockfile --ignore-scripts
     if ($LASTEXITCODE -ne 0) { Stop-Install 'pnpm install failed' }
   } finally { Pop-Location }
 

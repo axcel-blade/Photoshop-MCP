@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- The macOS installer installs Node.js and pnpm if they are missing. Node.js needs Homebrew.
+
+### Fixed
+
+- The Windows installer now works on a computer with the default PowerShell script policy, where installing pnpm was blocked.
+- The Windows installer no longer stops with an error when `python` is only the Microsoft Store placeholder. It now installs Python.
+- The installers install pnpm 10, the version the project uses, instead of the newest one.
+- The Windows installer keeps the PATH entries of the current session after it installs a program.
+- The Windows installer asks for Node.js 20.12 or later, like the rest of the project, instead of 20.
+
 ## 1.1.0 — 2026-11-25
 
 ### Added

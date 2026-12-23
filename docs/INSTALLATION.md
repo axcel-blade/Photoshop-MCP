@@ -6,7 +6,7 @@
 |---|---|---|
 | Windows | 10 or 11 (x64) | Bridge uses COM (`Photoshop.Application.DoJavaScriptFile`) |
 | macOS | 12+ (Intel or Apple Silicon) | Bridge uses AppleScript (`do javascript file`) |
-| Node.js | 20 LTS or newer | `node -v` |
+| Node.js | 20.12 or newer | `node -v` |
 | pnpm | 10.x (pinned via `packageManager` in package.json) | Installed with Corepack |
 | Adobe Photoshop | tested with Photoshop 2027 (v28.0) | Any version with ExtendScript and Select Subject should work; older versions are untested |
 | Claude Desktop | current | stdio transport |
@@ -31,6 +31,8 @@ curl -fsSL https://axcel-blade.github.io/Photoshop-MCP/install.sh | bash
 The installers download the latest release ZIP (built by `scripts/pack-release.mjs`), verify its SHA-256, install production
 dependencies with pnpm into `%LOCALAPPDATA%\PhotoshopMCP` / `~/Library/Application Support/PhotoshopMCP`, and register the
 server with your MCP clients (see [CONFIGURATION.md](CONFIGURATION.md#mcp-clients-the-installers-configure)). Read a script before piping it to a shell.
+
+On Windows, the installer also installs Node.js, pnpm and Python if they are missing, with winget and npm. On macOS, it installs Node.js with Homebrew, and pnpm.
 
 ## 3. From source (pnpm only)
 
