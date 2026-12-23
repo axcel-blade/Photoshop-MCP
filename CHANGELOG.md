@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+## 1.2.0 — 2026-12-23
+
 ### Added
 
+- The Windows installer installs Node.js, pnpm and Python if they are missing.
 - The macOS installer installs Node.js and pnpm if they are missing. Node.js needs Homebrew.
 
 ### Fixed
