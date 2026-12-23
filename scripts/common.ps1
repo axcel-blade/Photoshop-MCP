@@ -9,9 +9,9 @@ function Write-Fail([string]$msg) { Write-Host "  [fail] $msg" -ForegroundColor 
 
 function Test-Node {
   $node = Get-Command node -ErrorAction SilentlyContinue
-  if (-not $node) { Write-Fail 'Node.js not found. Install Node.js 20 LTS or newer from https://nodejs.org/'; return $false }
+  if (-not $node) { Write-Fail 'Node.js not found. Install Node.js 20.12 or newer from https://nodejs.org/'; return $false }
   $v = (& node -v).TrimStart('v')
-  if ([int]($v.Split('.')[0]) -lt 20) { Write-Fail "Node.js $v found; version 20 or newer is required."; return $false }
+  if ([version]($v -replace '-.*') -lt [version]'20.12') { Write-Fail "Node.js $v found; version 20.12 or newer is required."; return $false }
   Write-Ok "Node.js $v"
   return $true
 }
