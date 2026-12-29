@@ -29,6 +29,10 @@ export class PathPolicy {
     if (!input || input.includes("\0")) throw new PsMcpError("PATH_NOT_ALLOWED", "Invalid path");
     if (/^(\\\\|\/\/)/.test(input)) throw new PsMcpError("PATH_NOT_ALLOWED", "Network (UNC) and device paths are not allowed");
     if (/^[a-z]+:\/\//i.test(input)) throw new PsMcpError("PATH_NOT_ALLOWED", "URLs are not file paths");
+    // Elsewhere "\\" is a normal character, so a Windows path would become an odd file name inside the first root.
+    if (process.platform !== "win32" && input.includes("\\")) {
+      throw new PsMcpError("PATH_NOT_ALLOWED", "Windows paths do not work on this system. Use / between folders");
+    }
     const full = normalize(isAbsolute(input) ? resolve(input) : resolve(this.roots[0]!, input));
     if (!this.roots.some((r) => inside(r, full))) {
       throw new PsMcpError("PATH_NOT_ALLOWED", `Path is outside the allowed directories: ${full}`, { allowedRoots: this.roots });

@@ -24,7 +24,7 @@ if (!existsSync(join(ROOT, "dist", "index.js"))) {
 }
 
 const INCLUDE = [
-  "dist", "photoshop-scripts", "data", "docs", "scripts",
+  "dist", "photoshop-scripts", "data", "docs", "examples", "scripts",
   "package.json", "pnpm-lock.yaml", ".env.example", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md",
 ];
 
