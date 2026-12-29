@@ -122,3 +122,25 @@ Then try:
 > Create a 1200×800 document, add a teal rounded rectangle and the text "Hello Photoshop", capture a preview, and export it as output\hello.png.
 
 Scripted live check: `pnpm test:integration` ([TESTING.md](TESTING.md)). Problems: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
+
+## Uninstall
+
+Quit your AI clients first. The installer also removes what it installed.
+
+Windows (PowerShell):
+
+```powershell
+& ([scriptblock]::Create((irm https://axcel-blade.github.io/Photoshop-MCP/install.ps1))) -Uninstall
+```
+
+macOS (Terminal):
+
+```bash
+curl -fsSL https://axcel-blade.github.io/Photoshop-MCP/install.sh | bash -s -- --uninstall
+```
+
+This removes the install folder, its `photoshop` entries in your MCP clients. Client entries that start another copy of the server
+stay, and so do your documents, files in the install folder's `output`, Node.js and pnpm. For a custom folder, add
+`-InstallDir` (macOS: `--dir`).
+
+If you installed from source, remove the `photoshop` entry from your clients, then delete the project folder.

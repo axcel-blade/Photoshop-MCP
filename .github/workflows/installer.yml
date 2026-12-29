@@ -92,6 +92,17 @@ jobs:
           node (Join-Path $dir 'scripts\smoke-install.mjs')
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      - name: Uninstall removes the program and only its own client entry
+        shell: powershell
+        env:
+          PHOTOSHOP_MCP_SKIP_CLI_CLIENTS: "1"
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'imcp'
+          .\installers\windows\install.ps1 -Uninstall -InstallDir $dir
+          if (Test-Path $dir) { Write-Error 'the program is still there'; exit 1 }
+          $servers = (Get-Content (Join-Path $env:APPDATA 'Claude\claude_desktop_config.json') -Raw | ConvertFrom-Json).mcpServers.PSObject.Properties.Name
+          if ("$servers" -ne 'other') { Write-Error "wrong Claude servers: $servers"; exit 1 }
+
       # The steps above install a local archive; this one exercises the real download path
       # (GitHub API, asset download, .sha256 verification) the one-liner uses, piped through iex.
       - name: Install the latest published release (download + checksum)
@@ -162,6 +173,15 @@ jobs:
           grep -q 'user setting' "$DIR/.env"
           test "$(shasum "$CFG")" = "$BEFORE"
           node "$DIR/scripts/smoke-install.mjs"
+
+      - name: Uninstall removes the program and only its own client entry
+        env:
+          PHOTOSHOP_MCP_SKIP_CLI_CLIENTS: "1"
+        run: |
+          DIR="$RUNNER_TEMP/imcp"
+          bash installers/macos/install.sh --uninstall --dir "$DIR"
+          if [ -e "$DIR" ]; then echo "the program is still there"; exit 1; fi
+          test "$(node -p 'Object.keys(require(process.argv[1]).mcpServers).join()' "$HOME/Library/Application Support/Claude/claude_desktop_config.json")" = other
 
       - name: Install the latest published release (download + checksum)
         env:
