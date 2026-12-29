@@ -36,8 +36,9 @@ async function runPrerequisites() {
   const block = source.slice(start, end).replaceAll("[Environment]::GetEnvironmentVariable(", "[string]::Concat(");
   write(at("run.txt"), [
     // Without this, PowerShell searches every installed module for each missing program.
+    // Get-Command reads only the global setting. The search takes up to a minute in CI.
     "Import-Module Microsoft.PowerShell.Management, Microsoft.PowerShell.Utility",
-    "$PSModuleAutoLoadingPreference = 'None'",
+    "$global:PSModuleAutoLoadingPreference = 'None'",
     "$ErrorActionPreference = 'Stop'",
     "function Write-Step([string]$m) { Write-Host \"STEP $m\" }",
     "function Write-Ok([string]$m) { Write-Host \"OK $m\" }",
