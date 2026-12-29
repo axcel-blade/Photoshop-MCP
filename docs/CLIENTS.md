@@ -14,6 +14,20 @@ The one-line installers configure the clients below automatically; this page is 
 | Codex CLI | stdio | `codex mcp add photoshop --env PHOTOSHOP_ADAPTER=auto -- node <repo>\dist\index.js` |
 | ChatGPT (connectors / developer mode) | **remote HTTPS** only | Run `--transport http` with `MCP_SECRET_PATH` (or `MCP_AUTH_TOKEN`), expose it through an HTTPS tunnel. See [INSTALLATION.md §6](INSTALLATION.md#6-chatgpt-remote-https). |
 
+## Example files
+
+Replace the paths in these files with your own. Quit the client fully after you change its config.
+
+| Client | Windows | macOS |
+|---|---|---|
+| Claude Desktop | [claude_desktop_config.json](../examples/claude_desktop_config.json) | [claude_desktop_config.macos.json](../examples/claude_desktop_config.macos.json) |
+| Cursor | [cursor.mcp.json](../examples/cursor.mcp.json) | [cursor.mcp.macos.json](../examples/cursor.mcp.macos.json) |
+| VS Code | [vscode.mcp.json](../examples/vscode.mcp.json) | [vscode.mcp.macos.json](../examples/vscode.mcp.macos.json) |
+
+VS Code can also use one file for all workspaces: `%APPDATA%\Code\User\mcp.json` on Windows and
+`~/Library/Application Support/Code/User/mcp.json` on macOS. For Claude Code and Codex on macOS, use the commands above with a path such as
+`/absolute/path/to/Photoshop-MCP/dist/index.js`.
+
 ## Several clients at once
 
 Each stdio client starts its own server process. That is fine: every process drives the same Photoshop through COM / AppleScript,

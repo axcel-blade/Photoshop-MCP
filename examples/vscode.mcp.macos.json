@@ -1,0 +1,16 @@
+{
+  "servers": {
+    "photoshop": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "/absolute/path/to/Photoshop-MCP/dist/index.js"
+      ],
+      "env": {
+        "PHOTOSHOP_ADAPTER": "auto",
+        "ALLOWED_PATHS": "/Users/YOU/Documents/PhotoshopMCP",
+        "LOG_LEVEL": "info"
+      }
+    }
+  }
+}

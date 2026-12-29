@@ -5,6 +5,8 @@ import { href, REPO, toolCount, VERSION } from "../lib/docs";
 const site = (Astro.site?.href ?? "").replace(/\/$/, "") + import.meta.env.BASE_URL.replace(/\/$/, "");
 const win = `irm ${site}/install.ps1 | iex`;
 const mac = `curl -fsSL ${site}/install.sh | bash`;
+const winRemove = `& ([scriptblock]::Create((irm ${site}/install.ps1))) -Uninstall`;
+const macRemove = `curl -fsSL ${site}/install.sh | bash -s -- --uninstall`;
 const tools = toolCount();
 ---
 <Layout title="Photoshop MCP">
@@ -72,6 +74,32 @@ const tools = toolCount();
       </ol>
       <p class="note">Full guide, ChatGPT and remote HTTP: <a href={href("/docs/installation/")}>installation guide</a>.</p>
     </div>
+  </section>
+
+  <section class="section" id="uninstall" aria-labelledby="uninstall-h">
+    <h2 id="uninstall-h">Uninstall</h2>
+    <p class="note">Quit your AI clients first. This removes the server, what its installer added, and its entries in your AI clients. Your own files stay.</p>
+    <div class="install">
+      <div class="card">
+        <h3>Windows</h3>
+        <ol class="steps">
+          <li>Press <kbd>Win</kbd>+<kbd>R</kbd>, type <strong>powershell</strong> and press <kbd>Enter</kbd> (no admin needed).</li>
+          <li>Click <strong>Copy</strong> below, then paste into PowerShell with a right-click or <kbd>Ctrl</kbd>+<kbd>V</kbd>.</li>
+          <li>Press <kbd>Enter</kbd> and wait for it to finish.</li>
+        </ol>
+        <div class="cmd"><code>{winRemove}</code><button type="button" data-copy={winRemove}>Copy</button></div>
+      </div>
+      <div class="card">
+        <h3>macOS</h3>
+        <ol class="steps">
+          <li>Press <kbd>Cmd</kbd>+<kbd>Space</kbd>, type <strong>Terminal</strong> and press <kbd>Enter</kbd>.</li>
+          <li>Click <strong>Copy</strong> below, then paste into Terminal with <kbd>Cmd</kbd>+<kbd>V</kbd>.</li>
+          <li>Press <kbd>Enter</kbd> and wait for it to finish.</li>
+        </ol>
+        <div class="cmd"><code>{macRemove}</code><button type="button" data-copy={macRemove}>Copy</button></div>
+      </div>
+    </div>
+    <p class="note">What is kept, custom folders and installs from source: <a href={href("/docs/installation/#uninstall")}>uninstall guide</a>.</p>
   </section>
 
   <section class="section" aria-labelledby="what-h">

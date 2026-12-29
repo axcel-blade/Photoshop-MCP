@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "photoshop": {
+      "command": "node",
+      "args": [
+        "C:\\path\\to\\Photoshop-MCP\\dist\\index.js"
+      ],
+      "env": {
+        "PHOTOSHOP_ADAPTER": "auto",
+        "ALLOWED_PATHS": "C:\\Users\\YOU\\Documents\\PhotoshopMCP",
+        "LOG_LEVEL": "info"
+      }
+    }
+  }
+}
