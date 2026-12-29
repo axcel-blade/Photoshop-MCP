@@ -15,12 +15,13 @@ concurrency:
 
 jobs:
   build:
-    name: Build & test (Node ${{ matrix.node }})
-    # Windows matches the target platform (COM bridge, PowerShell scripts, Windows path rules).
-    runs-on: windows-latest
+    # Branch protection requires the Windows checks by name, so those keep the names without a system.
+    name: Build & test (${{ matrix.os == 'macos-latest' && 'macOS, ' || '' }}Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [windows-latest, macos-latest]
         node: [20, 22]
     steps:
       - uses: actions/checkout@v4
@@ -70,13 +71,18 @@ jobs:
           }
           if ($bad) { exit 1 }
 
-      - name: Package release ZIP
+      - name: Shell script syntax
         if: matrix.node == 22
+        shell: bash
+        run: for f in scripts/*.sh installers/macos/*.sh; do bash -n "$f"; done
+
+      - name: Package release ZIP
+        if: matrix.node == 22 && matrix.os == 'windows-latest'
         shell: pwsh
         run: git archive --format=zip -o photoshop-ai-mcp.zip HEAD
 
       - uses: actions/upload-artifact@v4
-        if: matrix.node == 22
+        if: matrix.node == 22 && matrix.os == 'windows-latest'
         with:
           name: photoshop-ai-mcp
           path: photoshop-ai-mcp.zip
