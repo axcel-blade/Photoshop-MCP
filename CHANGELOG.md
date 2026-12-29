@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The installers can remove Photoshop MCP again: `-Uninstall` on Windows, `--uninstall` on macOS.
+
 ## 1.2.0 — 2026-12-23
 
 ### Added

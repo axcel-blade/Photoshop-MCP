@@ -14,6 +14,7 @@
 #   --dir PATH          PHOTOSHOP_MCP_DIR                   install folder
 #   --archive FILE                                            use a local release zip (offline / CI)
 #   --no-clients        PHOTOSHOP_MCP_CONFIGURE_CLIENTS=0   do not touch any MCP client config
+#   --uninstall         PHOTOSHOP_MCP_UNINSTALL=1            remove Photoshop MCP and its entries in MCP clients
 set -euo pipefail
 
 REPO="axcel-blade/Photoshop-MCP"
@@ -23,6 +24,8 @@ ARCHIVE=""
 CONFIGURE_CLIENTS=true
 [[ "${PHOTOSHOP_MCP_CONFIGURE_CLIENTS:-1}" == "0" || "${PHOTOSHOP_MCP_CONFIGURE_CLAUDE:-1}" == "0" ]] && CONFIGURE_CLIENTS=false
 SERVER_NAME="photoshop"
+UNINSTALL=false
+[[ "${PHOTOSHOP_MCP_UNINSTALL:-}" == "1" ]] && UNINSTALL=true
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -31,7 +34,8 @@ while [[ $# -gt 0 ]]; do
     --archive) ARCHIVE="$2"; shift 2 ;;
     --no-clients|--no-claude) CONFIGURE_CLIENTS=false; shift ;;
     --configure-claude) CONFIGURE_CLIENTS=true; shift ;;
-    -h|--help) sed -n '2,18p' "$0"; exit 0 ;;
+    --uninstall) UNINSTALL=true; shift ;;
+    -h|--help) sed -n '2,17p' "$0"; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -42,6 +46,133 @@ die() { printf '\033[31m  !!  %s\033[0m\n' "$*" >&2; exit 1; }
 
 if [[ "$(uname -s)" != "Darwin" && "${PHOTOSHOP_MCP_ALLOW_ANY_OS:-}" != "1" ]]; then
   die "This installer is for macOS. On Windows use: irm https://axcel-blade.github.io/Photoshop-MCP/install.ps1 | iex"
+fi
+
+# ---------------------------------------------------------------- MCP client configs
+# JSON configs and the Codex TOML are merged by Node (always present here) instead of jq.
+write_clients_js() {
+cat > "$1" <<'JS'
+const fs = require("fs");
+const path = require("path");
+const [entry, name, home, mode, skipCodexToml] = process.argv.slice(2);
+const env = { PHOTOSHOP_ADAPTER: "applescript" };
+const std = { command: "node", args: [entry], env };
+const vsc = { type: "stdio", command: "node", args: [entry], env };
+if (mode === "print") { console.log(JSON.stringify({ mcpServers: { [name]: std } }, null, 2)); process.exit(0); }
+
+const plain = (p) => String(p).replace(/[\\/]+/g, "/");
+/* Removes our entry, if it starts the server that is being removed. */
+function unsetJson(label, file, rootKey) {
+  if (!fs.existsSync(file)) return;
+  const raw = fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "");
+  if (!raw.includes(`"${name}"`)) return;
+  let cfg;
+  try { cfg = JSON.parse(raw); } catch { warn(`${label}: ${file} is not plain JSON. Remove "${name}" there yourself.`); return; }
+  const server = cfg[rootKey] && cfg[rootKey][name];
+  if (!server) return;
+  if (plain(server.args) !== plain(entry)) { warn(`${label}: kept "${name}", because it starts another copy of the server (${file}).`); return; }
+  fs.copyFileSync(file, `${file}.photoshop-mcp.bak`);
+  delete cfg[rootKey][name];
+  fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
+  ok(label, file);
+}
+
+const sup = path.join(home, "Library", "Application Support");
+const done = [];
+const ok = (label, file) => { console.log(`\x1b[32m  ok  ${label} (${file})\x1b[0m`); done.push(label); };
+const warn = (msg) => console.error(`\x1b[33m  !   ${msg}\x1b[0m`);
+
+/* Merge our server into <rootKey>. Not-installed clients (folder missing) are skipped unless
+   create; files that are not plain JSON (e.g. JSONC with comments) are left untouched. */
+function setJson(label, file, rootKey, server, create = false) {
+  if (mode === "remove") return unsetJson(label, file, rootKey);
+  const dir = path.dirname(file);
+  if (!fs.existsSync(dir)) { if (!create) return; fs.mkdirSync(dir, { recursive: true }); }
+  let cfg = {};
+  if (fs.existsSync(file)) {
+    const raw = fs.readFileSync(file, "utf8").replace(/^﻿/, "");
+    if (raw.trim()) {
+      try { cfg = JSON.parse(raw); } catch { warn(`${label}: skipped ${file} (not plain JSON, e.g. it has comments). Add "${name}" manually.`); return; }
+    }
+    fs.copyFileSync(file, `${file}.photoshop-mcp.bak`);
+  }
+  cfg[rootKey] = { ...(cfg[rootKey] || {}), [name]: server };
+  fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
+  ok(label, file);
+}
+
+/* Claude Desktop is the primary client: always written, even before its first launch. */
+setJson("Claude Desktop", path.join(sup, "Claude", "claude_desktop_config.json"), "mcpServers", std, true);
+setJson("Cursor", path.join(home, ".cursor", "mcp.json"), "mcpServers", std);
+setJson("Windsurf", path.join(home, ".codeium", "windsurf", "mcp_config.json"), "mcpServers", std);
+setJson("Gemini CLI", path.join(home, ".gemini", "settings.json"), "mcpServers", std);
+setJson("Cline", path.join(sup, "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json"), "mcpServers", std);
+setJson("Roo Code", path.join(sup, "Code", "User", "globalStorage", "rooveterinaryinc.roo-cline", "settings", "mcp_settings.json"), "mcpServers", std);
+/* VS Code / Insiders (Copilot agent mode) use "servers" with an explicit type. */
+setJson("VS Code", path.join(sup, "Code", "User", "mcp.json"), "servers", vsc);
+setJson("VS Code Insiders", path.join(sup, "Code - Insiders", "User", "mcp.json"), "servers", vsc);
+
+/* Our [mcp_servers.<name>] table with its sub-tables. */
+const tomlTable = new RegExp(`^\\[mcp_servers\\.${name}(?:\\.[^\\]]*)?\\][^\\r\\n]*\\r?\\n[\\s\\S]*?(?=^\\[(?!mcp_servers\\.${name}[\\].])|(?![\\s\\S]))`, "gm");
+/* Codex without its CLI: edit ~/.codex/config.toml directly. */
+const toml = path.join(home, ".codex", "config.toml");
+if (mode === "remove") {
+  const text = fs.existsSync(toml) ? fs.readFileSync(toml, "utf8") : "";
+  const table = (text.match(tomlTable) || []).join("");
+  if (table && plain(table).includes(plain(entry))) {
+    fs.copyFileSync(toml, `${toml}.photoshop-mcp.bak`);
+    fs.writeFileSync(toml, text.replace(tomlTable, "").trimEnd() + "\n");
+    ok("Codex", toml);
+  } else if (table) warn(`Codex: kept "${name}", because it starts another copy of the server (${toml}).`);
+} else if (skipCodexToml !== "1" && fs.existsSync(path.dirname(toml))) {
+  let text = "";
+  if (fs.existsSync(toml)) { text = fs.readFileSync(toml, "utf8"); fs.copyFileSync(toml, `${toml}.photoshop-mcp.bak`); }
+  /* Drop a previous table so reinstalls update the path. */
+  text = text.replace(tomlTable, "").trimEnd();
+  if (text) text += "\n\n";
+  text += `[mcp_servers.${name}]\ncommand = "node"\nargs = [${JSON.stringify(entry)}]\nenv = { PHOTOSHOP_ADAPTER = "applescript" }\n`;
+  fs.writeFileSync(toml, text);
+  ok("Codex", toml);
+}
+if (mode === "write") fs.writeFileSync(process.env.CLIENTS_DONE_FILE, done.join(", "));
+JS
+}
+
+# ---------------------------------------------------------------- uninstall
+uninstall() {
+  [[ -d "$INSTALL_DIR" ]] || die "Photoshop MCP is not installed in $INSTALL_DIR. For another folder use --dir or PHOTOSHOP_MCP_DIR."
+  local dir entry output keep=false
+  dir="$(cd "$INSTALL_DIR" && pwd)"
+  # Never delete a folder that is not ours, or somebody's source code.
+  grep -q '"name": "photoshop-ai-mcp"' "$dir/package.json" 2>/dev/null || die "$dir does not hold Photoshop MCP. Nothing was removed."
+  [[ ! -e "$dir/.git" ]] || die "$dir is a source checkout. Nothing was removed. Delete it yourself."
+  entry="$dir/dist/index.js"
+
+  if [[ "$CONFIGURE_CLIENTS" == true ]]; then
+    step "Removing from MCP clients"
+    command -v node >/dev/null 2>&1 || die "Node.js is needed to edit the client configs. Install it, or use --no-clients and remove \"$SERVER_NAME\" from them yourself."
+    TMP="$(mktemp -d)"
+    trap 'rm -rf "$TMP"' EXIT
+    write_clients_js "$TMP/clients.cjs"
+    node "$TMP/clients.cjs" "$entry" "$SERVER_NAME" "$HOME" remove 0 </dev/null
+    if [[ "${PHOTOSHOP_MCP_SKIP_CLI_CLIENTS:-}" != "1" ]] && command -v claude >/dev/null 2>&1; then
+      if [[ "$(claude mcp get "$SERVER_NAME" </dev/null 2>/dev/null || true)" == *"$entry"* ]] && claude mcp remove --scope user "$SERVER_NAME" </dev/null >/dev/null 2>&1; then ok "Claude Code (user scope)"; fi
+    fi
+  fi
+
+  step "Removing $dir"
+  output="$dir/output"
+  if [[ -d "$output" && -n "$(find "$output" -mindepth 1 ! -name .gitkeep | head -n 1)" ]]; then keep=true; fi
+  if [[ "$keep" == true ]]; then find "$dir" -mindepth 1 -maxdepth 1 ! -name output -exec rm -rf {} +; else rm -rf "$dir"; fi
+
+  printf '\n\033[32mPhotoshop MCP was removed. Restart your AI clients.\033[0m\n'
+  [[ "$keep" == false ]] || echo "Kept, because it has files: $output"
+  echo "Not touched: your files in Documents, Node.js, pnpm, and the .photoshop-mcp.bak copies of client configs."
+}
+
+if [[ "$UNINSTALL" == true ]]; then
+  uninstall
+  exit 0
 fi
 
 # ---------------------------------------------------------------- prerequisites
@@ -157,67 +288,8 @@ INSTALLED="$(node -p 'require(process.argv[1]).version' "$INSTALL_DIR/package.js
 ok "Photoshop MCP $INSTALLED$([[ "$FROM_SOURCE" == true ]] && echo ' (built from source)')"
 
 # ---------------------------------------------------------------- MCP clients
-# JSON configs and the Codex TOML are merged by Node (always present here) instead of jq.
 CLIENTS_JS="$TMP/clients.cjs"
-cat > "$CLIENTS_JS" <<'JS'
-const fs = require("fs");
-const path = require("path");
-const [entry, name, home, mode, skipCodexToml] = process.argv.slice(2);
-const env = { PHOTOSHOP_ADAPTER: "applescript" };
-const std = { command: "node", args: [entry], env };
-const vsc = { type: "stdio", command: "node", args: [entry], env };
-if (mode === "print") { console.log(JSON.stringify({ mcpServers: { [name]: std } }, null, 2)); process.exit(0); }
-
-const sup = path.join(home, "Library", "Application Support");
-const done = [];
-const ok = (label, file) => { console.log(`\x1b[32m  ok  ${label} (${file})\x1b[0m`); done.push(label); };
-const warn = (msg) => console.error(`\x1b[33m  !   ${msg}\x1b[0m`);
-
-/* Merge our server into <rootKey>. Not-installed clients (folder missing) are skipped unless
-   create; files that are not plain JSON (e.g. JSONC with comments) are left untouched. */
-function setJson(label, file, rootKey, server, create = false) {
-  const dir = path.dirname(file);
-  if (!fs.existsSync(dir)) { if (!create) return; fs.mkdirSync(dir, { recursive: true }); }
-  let cfg = {};
-  if (fs.existsSync(file)) {
-    const raw = fs.readFileSync(file, "utf8").replace(/^﻿/, "");
-    if (raw.trim()) {
-      try { cfg = JSON.parse(raw); } catch { warn(`${label}: skipped ${file} (not plain JSON, e.g. it has comments). Add "${name}" manually.`); return; }
-    }
-    fs.copyFileSync(file, `${file}.photoshop-mcp.bak`);
-  }
-  cfg[rootKey] = { ...(cfg[rootKey] || {}), [name]: server };
-  fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + "\n");
-  ok(label, file);
-}
-
-/* Claude Desktop is the primary client: always written, even before its first launch. */
-setJson("Claude Desktop", path.join(sup, "Claude", "claude_desktop_config.json"), "mcpServers", std, true);
-setJson("Cursor", path.join(home, ".cursor", "mcp.json"), "mcpServers", std);
-setJson("Windsurf", path.join(home, ".codeium", "windsurf", "mcp_config.json"), "mcpServers", std);
-setJson("Gemini CLI", path.join(home, ".gemini", "settings.json"), "mcpServers", std);
-setJson("Cline", path.join(sup, "Code", "User", "globalStorage", "saoudrizwan.claude-dev", "settings", "cline_mcp_settings.json"), "mcpServers", std);
-setJson("Roo Code", path.join(sup, "Code", "User", "globalStorage", "rooveterinaryinc.roo-cline", "settings", "mcp_settings.json"), "mcpServers", std);
-/* VS Code / Insiders (Copilot agent mode) use "servers" with an explicit type. */
-setJson("VS Code", path.join(sup, "Code", "User", "mcp.json"), "servers", vsc);
-setJson("VS Code Insiders", path.join(sup, "Code - Insiders", "User", "mcp.json"), "servers", vsc);
-
-/* Codex without its CLI: edit ~/.codex/config.toml directly. */
-const toml = path.join(home, ".codex", "config.toml");
-if (skipCodexToml !== "1" && fs.existsSync(path.dirname(toml))) {
-  let text = "";
-  if (fs.existsSync(toml)) { text = fs.readFileSync(toml, "utf8"); fs.copyFileSync(toml, `${toml}.photoshop-mcp.bak`); }
-  /* Drop a previous [mcp_servers.<name>] table and its sub-tables so reinstalls update the path. */
-  const re = new RegExp(`^\\[mcp_servers\\.${name}(?:\\.[^\\]]*)?\\][^\\r\\n]*\\r?\\n[\\s\\S]*?(?=^\\[(?!mcp_servers\\.${name}[\\].])|(?![\\s\\S]))`, "gm");
-  text = text.replace(re, "").trimEnd();
-  if (text) text += "\n\n";
-  text += `[mcp_servers.${name}]\ncommand = "node"\nargs = [${JSON.stringify(entry)}]\nenv = { PHOTOSHOP_ADAPTER = "applescript" }\n`;
-  fs.writeFileSync(toml, text);
-  ok("Codex", toml);
-}
-fs.writeFileSync(process.env.CLIENTS_DONE_FILE, done.join(", "));
-JS
-
+write_clients_js "$CLIENTS_JS"
 if [[ "$CONFIGURE_CLIENTS" == true ]]; then
   step "Registering with MCP clients"
   # CLI-managed clients first. PHOTOSHOP_MCP_SKIP_CLI_CLIENTS=1 skips the CLIs (tests).
