@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.3.1 — 2026-12-29
+
 - The website has instructions to uninstall, for Windows and macOS.
 - Example client configs for Claude Desktop, Cursor and VS Code, for Windows and macOS (`examples/`).
 - CI also runs the tests on macOS.
