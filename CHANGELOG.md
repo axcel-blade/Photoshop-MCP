@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The website has instructions to uninstall, for Windows and macOS.
 - Example client configs for Claude Desktop, Cursor and VS Code, for Windows and macOS (`examples/`).
 - CI also runs the tests on macOS.
 - Fixed: on macOS, a Windows path such as `C:\folder\file.png` was accepted and became a file with an odd name. It is now refused.
