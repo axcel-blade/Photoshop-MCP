@@ -55,6 +55,7 @@ describe.skipIf(!supported)("uninstall", () => {
     app = join(home, "installed app");
     write(join(app, "package.json"), source("package.json"));
     write(join(app, "dist", "index.js"), "");
+    mkdirSync(join(app, "output", "empty"), { recursive: true });
     write(join(app, ".env"), "");
   });
   afterEach(() => rmSync(dirname(home), { recursive: true, force: true }));

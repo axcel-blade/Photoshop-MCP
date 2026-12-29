@@ -162,7 +162,7 @@ uninstall() {
 
   step "Removing $dir"
   output="$dir/output"
-  if [[ -d "$output" && -n "$(find "$output" -mindepth 1 ! -name .gitkeep | head -n 1)" ]]; then keep=true; fi
+  if [[ -d "$output" && -n "$(find "$output" -type f ! -name .gitkeep | head -n 1)" ]]; then keep=true; fi
   if [[ "$keep" == true ]]; then find "$dir" -mindepth 1 -maxdepth 1 ! -name output -exec rm -rf {} +; else rm -rf "$dir"; fi
 
   printf '\n\033[32mPhotoshop MCP was removed. Restart your AI clients.\033[0m\n'

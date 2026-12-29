@@ -216,7 +216,7 @@ function Uninstall-Server {
 
   Write-Step "Removing $dir"
   $output = Join-Path $dir 'output'
-  $keepOutput = [bool](Get-ChildItem $output -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '.gitkeep' })
+  $keepOutput = [bool](Get-ChildItem $output -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '.gitkeep' })
   try {
     Get-ChildItem $dir -Force | Where-Object { -not ($keepOutput -and $_.Name -eq 'output') } | Remove-Item -Recurse -Force
     if (-not $keepOutput) { Remove-Item $dir -Recurse -Force }
