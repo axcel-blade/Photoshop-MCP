@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The website shows the steps after installing under both Windows and macOS.
+
 ## 1.3.1 — 2026-12-29
 
 - The website has instructions to uninstall, for Windows and macOS.

@@ -35,6 +35,12 @@ const tools = toolCount();
           <li>Press <kbd>Enter</kbd> and wait for it to finish.</li>
         </ol>
         <div class="cmd"><code>{win}</code><button type="button" data-copy={win}>Copy</button></div>
+        <h4>After install</h4>
+        <ol class="steps">
+          <li>Open <strong>Adobe Photoshop</strong> (tested with Photoshop 2027). Nothing needs installing inside Photoshop.</li>
+          <li>Fully quit and reopen your AI client.</li>
+          <li>Ask: <em>"Check the Photoshop status, then make a 1080×1080 poster that says 'Summer Sale'."</em></li>
+        </ol>
       </div>
       <div class="card">
         <h3>macOS</h3>
@@ -45,6 +51,13 @@ const tools = toolCount();
           <li>Press <kbd>Enter</kbd> and wait for it to finish.</li>
         </ol>
         <div class="cmd"><code>{mac}</code><button type="button" data-copy={mac}>Copy</button></div>
+        <h4>After install</h4>
+        <ol class="steps">
+          <li>Open <strong>Adobe Photoshop</strong> (tested with Photoshop 2027). Nothing needs installing inside Photoshop.</li>
+          <li>Fully quit and reopen your AI client.</li>
+          <li>Ask: <em>"Check the Photoshop status, then make a 1080×1080 poster that says 'Summer Sale'."</em></li>
+          <li>When macOS asks, allow the program to control <strong>Photoshop</strong>. You can change this later in <strong>System Settings &gt; Privacy &amp; Security &gt; Automation</strong>.</li>
+        </ol>
       </div>
     </div>
     <p class="note">
@@ -54,15 +67,6 @@ const tools = toolCount();
     </p>
 
     <div class="card stack">
-      <h3>After install</h3>
-      <ol class="steps">
-        <li>Start <strong>Adobe Photoshop</strong> (tested with Photoshop 2027). Nothing needs installing inside Photoshop.</li>
-        <li>On macOS, allow Terminal or Node to control Photoshop when asked (System Settings → Privacy &amp; Security → Automation).</li>
-        <li>Fully quit and reopen your MCP client, then ask: <em>"Check the Photoshop status, then make a 1080×1080 poster that says 'Summer Sale'."</em></li>
-      </ol>
-    </div>
-
-    <div class="card stack">
       <h3>Manual install</h3>
       <p>Needs Git, Node.js 20.12+ and pnpm (via Corepack).</p>
       <ol class="steps">
@@ -70,7 +74,7 @@ const tools = toolCount();
         <li>Install and build: <code>corepack enable</code>, <code>pnpm install</code>, <code>pnpm build</code>.</li>
         <li>Register it with Claude Desktop: <code>scripts\install.ps1 -ConfigureClaude</code> on Windows or <code>./scripts/install.sh --configure-claude</code> on macOS.</li>
         <li>Check the setup: <code>scripts\diagnostics.ps1</code> or <code>./scripts/diagnostics.sh</code>.</li>
-        <li>Then follow the <strong>After install</strong> steps above.</li>
+        <li>Then follow the <strong>After install</strong> steps for your system above.</li>
       </ol>
       <p class="note">Full guide, ChatGPT and remote HTTP: <a href={href("/docs/installation/")}>installation guide</a>.</p>
     </div>
