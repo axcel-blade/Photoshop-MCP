@@ -147,7 +147,7 @@ jobs:
           node "$DIR/scripts/smoke-install.mjs"
           node -e 'for (const f of process.argv.slice(1)) { const c = require(f); if (!c.mcpServers.other || !c.mcpServers.photoshop) throw new Error(f + " not merged"); } if (require(process.argv[1]).theme !== "dark") throw new Error("claude settings lost")' "$CFG" "$HOME/.cursor/mcp.json"
           grep -q comment "$SUP/Code/User/mcp.json"
-          ! grep -q old "$HOME/.codex/config.toml"
+          if grep -q old "$HOME/.codex/config.toml"; then echo "old Codex entry left"; exit 1; fi
           test "$(grep -c '^\[mcp_servers.photoshop\]' "$HOME/.codex/config.toml")" = 1
           test -f "$CFG.photoshop-mcp.bak"
 
