@@ -78,6 +78,7 @@ code, pre, kbd { font-family: ui-monospace, "Cascadia Code", "SF Mono", Menlo, C
 .install { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; min-width: 0; }
 .card h3 { margin: 0 0 8px; font-size: 17px; }
+.card h4 { margin: 18px 0 0; font-size: 15px; }
 .card p { margin: 0; color: var(--muted); font-size: 15px; }
 .cmd { display: flex; align-items: stretch; gap: 8px; margin-top: 10px; }
 .cmd code {
